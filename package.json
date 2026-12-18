@@ -55,6 +55,9 @@
   "bugs": "https://github.com/atomiccf/outlook-msg-reader/issues",
   "homepage": "https://github.com/atomiccf/outlook-msg-reader#readme",
   "overrides": {
+    "@jazzer.js/fuzzer@4.0.0": {
+      "cmake-js": "^9.0.0"
+    },
     "@typescript-eslint/typescript-estree@<8.73.0": {
       "minimatch": "^11.0.1"
     }

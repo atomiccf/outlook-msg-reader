@@ -51,7 +51,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     banner: { js: '/* Includes ical.js under MPL-2.0. See ical.js-LICENSE and https://github.com/kewisch/ical.js/releases for source. */' },
   });
   await copyFile(new URL('./node_modules/ical.js/LICENSE', import.meta.url), new URL('ical.js-LICENSE', output));
-  await copyFile(new URL('./public/styles.css', import.meta.url), new URL('styles.css', output));
+  for (const asset of ['styles.css', 'favicon.svg', 'preview.png', 'sitemap.xml']) {
+    await copyFile(new URL(`./public/${asset}`, import.meta.url), new URL(asset, output));
+  }
 
   const index = new URL('./public/index.html', import.meta.url);
   const outputIndex = new URL('index.html', output);
