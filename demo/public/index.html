@@ -79,55 +79,60 @@
       </section>
 
       <article class="message" id="message" hidden>
-        <nav class="message-toolbar">
-          <button class="back-button" id="open-another" type="button">Open another file</button>
-          <span id="file-summary"></span>
+        <nav class="message-toolbar" aria-label="Message controls">
+          <button class="back-button" id="open-another" type="button">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+            Open another file
+          </button>
+          <div class="file-info">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5h20v14H2zM2 6l10 7L22 6"/></svg>
+            <strong id="file-summary"></strong>
+            <small id="file-size"></small>
+          </div>
+          <div class="tabs" role="group" aria-label="Message format">
+            <button class="tab" type="button" data-body="html">HTML</button>
+            <button class="tab" type="button" data-body="text">Text</button>
+            <button class="tab" type="button" data-body="rtf">RTF</button>
+          </div>
         </nav>
 
-        <header class="message-header">
-          <h2 id="subject"></h2>
-          <div class="sender-line">
-            <div>
-              <strong id="from-name"></strong>
-              <span id="from-email"></span>
-            </div>
-            <time id="sent-at"></time>
-          </div>
-          <dl class="recipient-list" id="recipients"></dl>
-        </header>
-
-        <div class="content-grid">
-          <section class="body-card">
-            <div class="tabs" role="tablist" aria-label="Message format">
-              <button class="tab active" type="button" data-body="html" role="tab">HTML</button>
-              <button class="tab" type="button" data-body="text" role="tab">Text</button>
-              <button class="tab" type="button" data-body="rtf" role="tab">RTF</button>
-            </div>
-            <div id="body-empty" class="empty-state muted" hidden>No message body.</div>
-            <iframe id="html-body" class="html-body" sandbox="" title="HTML message body"></iframe>
-            <pre id="text-body" class="plain-body" hidden></pre>
-            <pre id="rtf-body" class="plain-body" hidden></pre>
-          </section>
-
-          <aside class="details-column">
-            <section class="detail-card">
-              <div class="section-heading">
-                <h3>Attachments</h3>
-                <span class="count" id="attachment-count">0</span>
+        <div class="mail-content">
+          <header class="message-header">
+            <h2 id="subject" tabindex="-1"></h2>
+            <div class="sender-line">
+              <span id="avatar" aria-hidden="true"></span>
+              <div class="sender">
+                <strong id="from-name"></strong>
+                <span id="from-email"></span>
               </div>
-              <div id="attachments" class="attachment-list"></div>
-            </section>
+              <time id="sent-at"></time>
+              <dl class="recipient-list" id="recipients"></dl>
+              <button id="show-details" type="button" aria-expanded="false" aria-controls="metadata">
+                Message details
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></svg>
+              </button>
+            </div>
+            <dl class="metadata" id="metadata" hidden></dl>
+            <section id="attachments" class="attachment-list" aria-label="Attachments"></section>
+            <template id="attachment-icons">
+              <svg aria-hidden="true" viewBox="0 0 24 24" class="file-icon"><path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h4"/></svg>
+              <svg aria-hidden="true" viewBox="0 0 24 24" class="sheet-icon"><path d="M3 3h18v18H3zM3 9h18M3 15h18M9 9v12"/></svg>
+              <svg aria-hidden="true" viewBox="0 0 24 24" class="download-icon"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+            </template>
+          </header>
 
-            <section class="detail-card">
-              <div class="section-heading"><h3>Metadata</h3></div>
-              <dl class="metadata" id="metadata"></dl>
-            </section>
+          <div id="body-empty" class="empty-state muted" hidden>No message body.</div>
+          <iframe id="html-body" class="html-body" sandbox="" title="HTML message body"></iframe>
+          <pre id="text-body" class="plain-body" hidden></pre>
+          <pre id="rtf-body" class="plain-body" hidden></pre>
 
-            <details class="headers-card" id="headers-card">
-              <summary>Transport headers</summary>
+          <footer class="message-footer">
+            <span>Opened locally on your device</span>
+            <details class="headers-card" id="headers-card" hidden>
+              <summary>View transport headers</summary>
               <pre id="transport-headers"></pre>
             </details>
-          </aside>
+          </footer>
         </div>
       </article>
       <section class="faq">

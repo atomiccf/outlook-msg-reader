@@ -10,6 +10,8 @@ const elements = {
   message: document.querySelector('#message'),
   openAnother: document.querySelector('#open-another'),
   fileSummary: document.querySelector('#file-summary'),
+  fileSize: document.querySelector('#file-size'),
+  avatar: document.querySelector('#avatar'),
   subject: document.querySelector('#subject'),
   fromName: document.querySelector('#from-name'),
   fromEmail: document.querySelector('#from-email'),
@@ -20,7 +22,8 @@ const elements = {
   rtfBody: document.querySelector('#rtf-body'),
   bodyEmpty: document.querySelector('#body-empty'),
   attachments: document.querySelector('#attachments'),
-  attachmentCount: document.querySelector('#attachment-count'),
+  attachmentIcons: document.querySelector('#attachment-icons').content,
+  showDetails: document.querySelector('#show-details'),
   metadata: document.querySelector('#metadata'),
   headersCard: document.querySelector('#headers-card'),
   transportHeaders: document.querySelector('#transport-headers'),
@@ -55,6 +58,10 @@ elements.dropZone.addEventListener('drop', event => {
 });
 
 elements.openAnother.addEventListener('click', reset);
+elements.showDetails.addEventListener('click', () => {
+  elements.metadata.hidden = !elements.metadata.hidden;
+  elements.showDetails.setAttribute('aria-expanded', String(!elements.metadata.hidden));
+});
 
 document.querySelectorAll('.tab').forEach(tab => {
   tab.addEventListener('click', () => showBody(tab.dataset.body));
@@ -89,11 +96,18 @@ function renderMessage(message) {
   elements.errorPanel.hidden = true;
   elements.message.hidden = false;
 
-  elements.fileSummary.textContent = `${message.fileName} · ${formatBytes(message.fileSize)}`;
+  elements.fileSummary.textContent = message.fileName;
+  elements.fileSize.textContent = formatBytes(message.fileSize);
   elements.subject.textContent = message.subject || '(No subject)';
   elements.fromName.textContent = message.from.name || message.from.email || 'Unknown sender';
-  elements.fromEmail.textContent = message.from.email;
-  elements.sentAt.textContent = formatDate(message.metadata.sentAt || message.metadata.receivedAt);
+  elements.fromEmail.textContent = message.from.name ? message.from.email : '';
+  const words = (message.from.name || message.from.email || '?').trim().split(/\s+/);
+  const initials = words.length > 1 ? [words[0], words.at(-1)] : words;
+  elements.avatar.textContent = initials.map(word => Array.from(word)[0]).join('').toUpperCase();
+  elements.sentAt.textContent = formatDate(message.metadata.sentAt || message.metadata.receivedAt, 'full');
+  elements.metadata.hidden = true;
+  elements.showDetails.setAttribute('aria-expanded', 'false');
+  elements.headersCard.open = false;
 
   renderRecipients(message);
   renderAttachments(message.attachments);
@@ -101,6 +115,8 @@ function renderMessage(message) {
   renderBodies(message.body);
 
   elements.transportHeaders.textContent = message.metadata.transportHeaders || '';
+  elements.subject.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
   elements.headersCard.hidden = !message.metadata.transportHeaders;
 }
 
@@ -117,20 +133,16 @@ function addRecipients(label, recipients) {
   term.textContent = label;
   const value = document.createElement('dd');
   value.textContent = recipients.map(formatRecipient).join(', ');
-  elements.recipients.append(term, value);
+  const group = document.createElement('div');
+  group.append(term, value);
+  elements.recipients.append(group);
 }
 
 function renderAttachments(attachments) {
   releaseAttachmentUrls();
   elements.attachments.replaceChildren();
-  elements.attachmentCount.textContent = String(attachments.length);
-  if (!attachments.length) {
-    const empty = document.createElement('p');
-    empty.className = 'muted';
-    empty.textContent = 'No attachments';
-    elements.attachments.append(empty);
-    return;
-  }
+  elements.attachments.hidden = !attachments.length;
+  elements.attachments.setAttribute('aria-label', `Attachments (${attachments.length})`);
 
   for (const attachment of attachments) {
     const item = document.createElement('div');
@@ -145,25 +157,20 @@ function renderAttachments(attachments) {
       link.download = attachment.name;
     }
 
-    const copy = document.createElement('span');
+    const sheet = /\.(xlsx?|ods|csv)$/i.test(attachment.name);
+    const icon = elements.attachmentIcons.querySelector(sheet ? '.sheet-icon' : '.file-icon').cloneNode(true);
+    if (/\.pdf$/i.test(attachment.name)) icon.classList.add('pdf');
     const name = document.createElement('strong');
     name.textContent = attachment.name;
     const detail = document.createElement('small');
     detail.textContent = attachment.kind === 'embedded-message'
       ? 'Embedded message'
-      : `${attachment.mime} · ${formatBytes(attachment.size)}`;
-    copy.append(name, detail);
-    if (attachment.contentId) {
-      const contentId = document.createElement('small');
-      contentId.textContent = `Content-ID: ${attachment.contentId}`;
-      copy.append(contentId);
+      : formatBytes(attachment.size);
+    link.append(icon, name, detail);
+    if (downloadable) {
+      link.setAttribute('aria-label', `Download ${attachment.name} (${detail.textContent})`);
+      link.append(elements.attachmentIcons.querySelector('.download-icon').cloneNode(true));
     }
-
-    const arrow = document.createElement('span');
-    arrow.className = 'download-label';
-    arrow.textContent = 'Download';
-    link.append(copy);
-    if (downloadable) link.append(arrow);
     item.append(link);
     if (downloadable && (/\.ics$/i.test(attachment.name) || /^text\/calendar(?:\s*;|$)/i.test(attachment.mime))) {
       item.append(createCalendarPreview(attachment.content));
@@ -243,6 +250,10 @@ function renderMetadata(metadata, calendar) {
   addMetadata('Created', formatDate(metadata.createdAt));
   addMetadata('Modified', formatDate(metadata.modifiedAt));
   addMetadata('Message-ID', metadata.messageId);
+  for (const attachment of currentMessage.attachments) {
+    const info = [attachment.mime, attachment.contentId && `Content-ID: ${attachment.contentId}`].filter(Boolean);
+    if (info.length) addMetadata('Attachment', `${attachment.name} · ${info.join(' · ')}`);
+  }
   if (!elements.metadata.children.length) {
     const empty = document.createElement('div');
     empty.className = 'muted';
@@ -263,9 +274,13 @@ function addMetadata(label, value, list = elements.metadata) {
 function renderBodies(body) {
   elements.textBody.textContent = body.text || '';
   elements.rtfBody.textContent = body.rtf || '';
-  elements.htmlBody.srcdoc = body.html
-    ? `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: cid:; style-src 'unsafe-inline'">${body.html}`
-    : '';
+  if (body.html) {
+    const frame = elements.htmlBody.cloneNode(false);
+    frame.hidden = false;
+    frame.srcdoc = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: cid:; style-src 'unsafe-inline'">${body.html}`;
+    elements.htmlBody.replaceWith(frame);
+    elements.htmlBody = frame;
+  }
 
   const available = {
     html: Boolean(body.html),
@@ -274,6 +289,7 @@ function renderBodies(body) {
   };
   document.querySelectorAll('.tab').forEach(tab => {
     tab.disabled = !available[tab.dataset.body];
+    tab.setAttribute('aria-pressed', 'false');
   });
   const first = ['html', 'text', 'rtf'].find(type => available[type]);
   elements.bodyEmpty.hidden = Boolean(first);
@@ -287,8 +303,7 @@ function showBody(type) {
   elements.textBody.hidden = type !== 'text';
   elements.rtfBody.hidden = type !== 'rtf';
   document.querySelectorAll('.tab').forEach(tab => {
-    tab.classList.toggle('active', tab.dataset.body === type);
-    tab.setAttribute('aria-selected', String(tab.dataset.body === type));
+    tab.setAttribute('aria-pressed', String(tab.dataset.body === type));
   });
 }
 
@@ -307,11 +322,14 @@ function showError(message) {
 
 function reset() {
   releaseAttachmentUrls();
+  elements.htmlBody.removeAttribute('srcdoc');
   currentMessage = undefined;
   elements.fileInput.value = '';
   elements.message.hidden = true;
   elements.errorPanel.hidden = true;
   elements.intro.hidden = false;
+  elements.fileInput.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
 }
 
 function releaseAttachmentUrls() {
@@ -324,11 +342,11 @@ function formatRecipient(recipient) {
   return recipient.name || recipient.email || '—';
 }
 
-function formatDate(value) {
+function formatDate(value, dateStyle = 'medium') {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return String(value);
-  return new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  return new Intl.DateTimeFormat('en', { dateStyle, timeStyle: 'short' }).format(date);
 }
 
 function formatBytes(value) {
